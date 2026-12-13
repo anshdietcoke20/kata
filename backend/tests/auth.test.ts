@@ -210,3 +210,70 @@ describe('POST /api/auth/refresh', () => {
   });
 });
 
+describe('POST /api/auth/logout', () => {
+  const loginAndGetCookie = async () => {
+    await register();
+    return refreshCookieFrom(await login());
+  };
+  const logout = (cookie?: string) => {
+    const req = request(app).post('/api/auth/logout');
+    return cookie ? req.set('Cookie', cookie) : req;
+  };
+
+  it('returns 204 and clears the refresh cookie', async () => {
+    const cookie = await loginAndGetCookie();
+    const res = await logout(cookie);
+
+    expect(res.status).toBe(204);
+    const cleared = setCookies(res).find((c) => c.startsWith('refreshToken='));
+    expect(cleared).toBeDefined();
+    expect(cleared).toMatch(/^refreshToken=;/); // empty value
+    expect(cleared).toMatch(/Expires=Thu, 01 Jan 1970/); // expired -> browser deletes it
+    expect(cleared).toMatch(/Path=\/api\/auth/); // same path, or the browser won't clear it
+  });
+
+  it('removes the refresh token hash from the database', async () => {
+    const cookie = await loginAndGetCookie();
+    await logout(cookie);
+    const user = (await User.findOne({ email: validUser.email }).select('+refreshTokenHash'))!;
+
+    expect(user.refreshTokenHash).toBeNull();
+  });
+
+  it('makes the old refresh token useless', async () => {
+    const cookie = await loginAndGetCookie();
+    await logout(cookie);
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', cookie);
+
+    expect(res.status).toBe(401);
+  });
+
+  it('does not need an access token (works after the access token has expired)', async () => {
+    const cookie = await loginAndGetCookie();
+    const res = await logout(cookie); // note: no Authorization header
+
+    expect(res.status).toBe(204);
+  });
+
+  it('still returns 204 and clears the cookie when there is no cookie', async () => {
+    const res = await logout();
+
+    expect(res.status).toBe(204);
+    expect(setCookies(res).some((c) => c.startsWith('refreshToken=;'))).toBe(true);
+  });
+
+  it('still returns 204 for an invalid or tampered cookie', async () => {
+    const res = await logout('refreshToken=abc.def.ghi');
+
+    expect(res.status).toBe(204);
+  });
+
+  it('is safe to call twice', async () => {
+    const cookie = await loginAndGetCookie();
+    const first = await logout(cookie);
+    const second = await logout(cookie);
+
+    expect(first.status).toBe(204);
+    expect(second.status).toBe(204);
+  });
+});
