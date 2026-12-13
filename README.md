@@ -100,6 +100,11 @@ See [`backend/.env.example`](backend/.env.example).
 | `PORT` | `4000` | |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | The frontend URL allowed by CORS (credentials on) |
 | `NODE_ENV` | `development` | In `production` the refresh cookie is `Secure` |
+| `TRUST_PROXY` | `0` | Number of proxies in front of the API (`1` behind nginx), so rate limiting sees real client IPs |
+| `COOKIE_SECURE` | on in production | Set to `false` only for a temporary demo on plain `http://` |
+
+### Deployment
+Everything runs on one EC2 server. nginx serves the React build and proxies `/api` to the Node API (kept alive by pm2), with HTTPS from Let's Encrypt on a free DuckDNS subdomain. Because both share one domain, the refresh cookie works without any CORS setup. Run `./deploy.sh` on the server to update. Step-by-step guide: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ---
 
