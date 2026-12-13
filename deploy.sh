@@ -12,7 +12,7 @@ git pull --ff-only
 echo "==> Backend: install, build, (re)start"
 cd backend
 npm ci
-npm run build
+npm run compile   # not "build": Vercel would run that and break (see docs/DEPLOY.md)
 if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
   pm2 restart "$APP_NAME" --update-env
 else

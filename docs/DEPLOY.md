@@ -43,6 +43,9 @@ The API keeps its `/api/...` paths, and both services share one domain, so the h
 - Log in, then **reload**. You should still be logged in (refresh cookie).
 - Open `https://your-project.vercel.app/bookings` directly. It should load the app, not a 404.
 
+### Why the backend script is called `compile`, not `build`
+If the backend has a `build` script, Vercel runs it and then uses `dist/` as the function root. That folder has no `package.json` declaring `"type": "module"`, so the function crashes with *Cannot use import statement outside a module* (Vercel bug [vercel/vercel#17651](https://github.com/vercel/vercel/issues/17651)). With no `build` script, Vercel compiles `src/app.ts` itself, with its dependencies. On EC2, `deploy.sh` runs `npm run compile`.
+
 ### Limits of the serverless setup
 - **Cold starts:** the first request after the API has been idle takes 1–2 s while it starts and connects to MongoDB. Later requests reuse the connection.
 - **Rate limiting** counts per function instance, so it slows down guessing but isn't a hard global limit.
@@ -233,5 +236,5 @@ Remember that without HTTPS, passwords and tokens travel unencrypted. Switch to 
 | API exits with `Invalid environment variables` | A required value in `backend/.env` is missing (usually a JWT secret) |
 | Refreshing `/bookings` gives nginx 404 | `try_files $uri /index.html;` missing from `location /` |
 | Everyone gets `429 Too many attempts` together | `TRUST_PROXY=1` missing |
-| `npm run build` killed on the server | Out of memory: add the swap file (step 4) |
+| `npm run compile` or `npm run build` killed on the server | Out of memory: add the swap file (step 4) |
 | certbot fails | DuckDNS isn't pointing at the Elastic IP, or port 80 is closed in the security group |

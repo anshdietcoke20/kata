@@ -82,7 +82,7 @@ npm run make-admin -- someone@example.com
 | Script | What it does |
 |---|---|
 | `npm run dev` | Start the API with auto-restart (tsx) |
-| `npm run build` / `npm start` | Compile to `dist/` / run the compiled build |
+| `npm run compile` / `npm start` | Compile to `dist/` / run the compiled build (named `compile`, not `build`, so Vercel compiles `src/app.ts` itself) |
 | `npm test` | Run all tests (no `.env` or Atlas needed) |
 | `npm run test:coverage` | Tests with a coverage report |
 | `npm run typecheck` | TypeScript check of `src`, `scripts` and `tests` |
