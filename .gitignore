@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+# Word lock files and the working copy of the spec at the repo root (the committed copy is in docs/)
+~$*
+/Event-Booking-Spec.docx
