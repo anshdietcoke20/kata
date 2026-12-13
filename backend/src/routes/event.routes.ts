@@ -7,6 +7,7 @@ import {
   updateEvent,
   deleteEvent,
 } from '../controllers/event.controller.js';
+import { bookTickets, addSeats } from '../controllers/booking.controller.js';
 
 const eventRouter = Router();
 
@@ -18,5 +19,9 @@ eventRouter.get('/search', searchEvents);
 eventRouter.post('/', requireAdmin, createEvent);
 eventRouter.put('/:id', requireAdmin, updateEvent);
 eventRouter.delete('/:id', requireAdmin, deleteEvent);
+
+// these URLs start with /api/events, so they live in this router
+eventRouter.post('/:id/book', bookTickets);
+eventRouter.post('/:id/add-seats', requireAdmin, addSeats);
 
 export default eventRouter;
