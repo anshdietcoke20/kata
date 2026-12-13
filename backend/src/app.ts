@@ -13,6 +13,9 @@ import { env } from './config/env.js';
 // index.ts uses it to run the server; tests import it directly with supertest.
 const app = express();
 
+// behind Vercel/nginx, read the client IP from X-Forwarded-For (only from that many trusted hops)
+if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
+
 app.use(helmet()); // safe default security headers
 app.use(
   cors({

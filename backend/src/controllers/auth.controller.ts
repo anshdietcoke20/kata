@@ -15,7 +15,7 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-password', SALT_ROUNDS);
 const REFRESH_COOKIE = 'refreshToken';
 const REFRESH_COOKIE_BASE: CookieOptions = {
   httpOnly: true, // JS in the browser can't read it (XSS can't steal it)
-  secure: env.NODE_ENV === 'production', // HTTPS only in production
+  secure: env.COOKIE_SECURE, // HTTPS only (on by default in production)
   sameSite: 'strict', // not sent on requests coming from other sites (CSRF)
   path: '/api/auth', // only sent to /api/auth/* routes
 };
