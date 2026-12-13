@@ -8,9 +8,11 @@ import eventRouter from './routes/event.routes.js';
 import bookingRouter from './routes/booking.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { env } from './config/env.js';
+import { ensureDB } from './db/connect.js';
 
-// Builds the app but does NOT connect the DB or open a port.
-// index.ts uses it to run the server; tests import it directly with supertest.
+// Builds the app but does NOT open a port.
+// index.ts uses it to run the server (EC2/local); Vercel imports it directly as a function;
+// tests import it with supertest.
 const app = express();
 
 // behind Vercel/nginx, read the client IP from X-Forwarded-For (only from that many trusted hops)
@@ -28,6 +30,14 @@ app.use(cookieParser()); // parse the Cookie header -> req.cookies
 
 app.get('/beat', (_req, res) => {
   res.send('API is running');
+});
+
+// Make sure MongoDB is connected before any API route runs. On EC2/local, index.ts already
+// connected, so this is a no-op; on Vercel it opens the connection on the first request.
+// (Tests connect their own in-memory DB and set no MONGODB_URI, so this is skipped there.)
+app.use('/api', async (_req, _res, next) => {
+  if (env.MONGODB_URI) await ensureDB(env.MONGODB_URI);
+  next();
 });
 
 // slow down password guessing: 20 login/register attempts per 15 min per IP (off in tests)
