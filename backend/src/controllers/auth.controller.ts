@@ -82,6 +82,22 @@ export async function refresh(req: Request, res: Response) {
   res.status(200).json({ accessToken, user: publicUser(user) });
 }
 
+// POST /api/auth/logout
+// Uses the refresh cookie, not the access token, so it works even after the access token expired.
+// Always 204: logging out must never fail.
+export async function logout(req: Request, res: Response) {
+  const token: string | undefined = req.cookies?.[REFRESH_COOKIE];
+  const payload = token ? verifyRefreshToken(token) : null;
+
+  if (payload?.sub) {
+    await User.findByIdAndUpdate(payload.sub, { refreshTokenHash: null });
+  }
+
+  // same name + path as when it was set, or the browser keeps the old cookie
+  res.clearCookie(REFRESH_COOKIE, REFRESH_COOKIE_BASE);
+  res.sendStatus(204);
+}
+
 // returns the payload, or null if the token is tampered with / expired / signed with another secret
 function verifyRefreshToken(token: string): JwtPayload | null {
   try {
