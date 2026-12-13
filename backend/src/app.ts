@@ -1,6 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import authRouter from './routes/auth.routes.js';
+import eventRouter from './routes/event.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 // Builds the app but does NOT connect the DB or open a port.
@@ -15,6 +16,7 @@ app.get('/beat', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/events', eventRouter);
 
 app.use(notFound); // no route matched
 app.use(errorHandler); // must be last
