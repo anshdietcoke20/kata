@@ -1,4 +1,56 @@
-# Deploying everything on one EC2 server
+# Deploying
+
+Two supported options:
+- **A. Vercel (quickest):** one Vercel project runs both the React app and the Express API. You get a free HTTPS `*.vercel.app` URL, no server to manage, and an automatic deploy on every push.
+- **B. One EC2 server:** nginx, pm2 and Let's Encrypt on a free DuckDNS subdomain. Full control, always warm, and Atlas can be locked to one IP. See [Option B](#option-b-everything-on-one-ec2-server) below.
+
+---
+
+## Option A: Vercel (frontend + API in one project)
+
+The root [`vercel.json`](../vercel.json) defines two **Services** in one project:
+
+```
+Browser ──HTTPS──► your-project.vercel.app
+                     ├── /api/*  → backend service (Express as a Vercel Function, entry src/app.ts) ──► Atlas
+                     └── /*      → frontend service (Vite build; unknown paths serve index.html)
+```
+
+The API keeps its `/api/...` paths, and both services share one domain, so the httpOnly refresh cookie works.
+
+### Steps
+1. **Atlas → Network Access:** Vercel has no fixed IP, so allow `0.0.0.0/0`. Because of that, **use a strong, new database password**; the old one appears in the AI chat log.
+2. **Vercel → Add New → Project →** import `anshdietcoke20/kata`.
+   - **Root Directory:** leave it at `./` (the repo root, where `vercel.json` is).
+   - **Application Preset:** `Services` (detected from `vercel.json`).
+3. **Environment Variables** (project-level, shared by both services):
+
+   | Name | Value |
+   |---|---|
+   | `MONGODB_URI` | Atlas connection string with the new password |
+   | `JWT_ACCESS_SECRET` | new random value |
+   | `JWT_REFRESH_SECRET` | another new random value |
+   | `COOKIE_SECURE` | `true` |
+   | `TRUST_PROXY` | `1` |
+
+   Generate each secret with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+   **Don't set `NODE_ENV`** here. It would also apply to the frontend build and skip the dev dependencies Vite needs (Vercel already runs functions in production mode).
+4. **Deploy.**
+5. **Demo data (optional):** from your PC, with `MONGODB_URI` in `backend/.env` pointing at the same Atlas database, run `npm run seed` or `npm run make-admin -- you@example.com`.
+
+### Verify
+- `https://your-project.vercel.app/beat` prints `API is running`.
+- Log in, then **reload**. You should still be logged in (refresh cookie).
+- Open `https://your-project.vercel.app/bookings` directly. It should load the app, not a 404.
+
+### Limits of the serverless setup
+- **Cold starts:** the first request after the API has been idle takes 1–2 s while it starts and connects to MongoDB. Later requests reuse the connection.
+- **Rate limiting** counts per function instance, so it slows down guessing but isn't a hard global limit.
+- **Atlas** must allow all IPs (step 1).
+
+---
+
+## Option B: Everything on one EC2 server
 
 ```
 Browser ──HTTPS──► ticketly.duckdns.org (nginx on EC2)
@@ -12,7 +64,7 @@ Total cost: free-tier EC2 plus a free DuckDNS subdomain plus a free Let's Encryp
 
 ---
 
-## 1. EC2 instance
+### 1. EC2 instance
 
 1. **Launch an instance:** Ubuntu 24.04, `t2.micro` or `t3.micro` (free tier). Create or download a key pair (`.pem`).
 2. **Security group (inbound rules):**
@@ -26,7 +78,7 @@ Total cost: free-tier EC2 plus a free DuckDNS subdomain plus a free Let's Encryp
    Don't open port 4000. Only nginx should reach the API.
 3. **Elastic IP:** go to EC2 → Elastic IPs → **Allocate**, then **Associate** it with the instance. A normal public IP changes every time you stop the instance; an Elastic IP doesn't.
 
-## 2. Free domain (DuckDNS)
+### 2. Free domain (DuckDNS)
 
 1. Sign in at <https://www.duckdns.org>.
 2. Add a subdomain, for example `ticketly`.
@@ -34,12 +86,12 @@ Total cost: free-tier EC2 plus a free DuckDNS subdomain plus a free Let's Encryp
 
 You now have **`ticketly.duckdns.org`**. Check from your PC with `ping ticketly.duckdns.org`; it should show the Elastic IP.
 
-## 3. MongoDB Atlas
+### 3. MongoDB Atlas
 
 1. **Network Access:** add your Elastic IP, then **delete `0.0.0.0/0`**.
 2. **Database Access:** **change the `admin` user's password.** The old one appears in the AI chat log in `prompts/`. Use the new password in the `.env` below.
 
-## 4. Server setup (one time)
+### 4. Server setup (one time)
 
 ```bash
 ssh -i your-key.pem ubuntu@ticketly.duckdns.org
@@ -92,7 +144,7 @@ Optional:
 - `cd backend && npm run seed` loads the demo accounts and 9 sample events.
 - `npm run make-admin -- you@example.com` promotes your own account to admin.
 
-## 5. nginx
+### 5. nginx
 
 ```bash
 sudo nano /etc/nginx/sites-available/ticketly
@@ -139,7 +191,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Check: open `http://ticketly.duckdns.org`. The app should load. Login won't survive a reload yet, because the cookie needs HTTPS. That's the next step.
 
-## 6. HTTPS (Let's Encrypt, free, renews automatically)
+### 6. HTTPS (Let's Encrypt, free, renews automatically)
 
 ```bash
 sudo apt-get install -y certbot python3-certbot-nginx
@@ -148,7 +200,7 @@ sudo certbot --nginx -d ticketly.duckdns.org --redirect -m you@example.com --agr
 
 Certbot adds the certificate to the nginx config and redirects HTTP to HTTPS.
 
-## 7. Verify
+### 7. Verify
 
 - `curl https://ticketly.duckdns.org/beat` prints `API is running`.
 - Open **https://ticketly.duckdns.org**, log in, then **reload the page**. You should still be logged in, which proves the refresh cookie works.
@@ -156,14 +208,14 @@ Certbot adds the certificate to the nginx config and redirects HTTP to HTTPS.
 
 ---
 
-## Updating after a code change
+### Updating after a code change
 
 Push to GitHub from your PC, then on the server:
 ```bash
 cd ~/kata && ./deploy.sh
 ```
 
-## No domain yet? (temporary demo only)
+### No domain yet? (temporary demo only)
 
 You can run on plain `http://<elastic-ip>` before setting up DuckDNS:
 - Use `server_name _;` in nginx and skip step 6.
@@ -171,7 +223,7 @@ You can run on plain `http://<elastic-ip>` before setting up DuckDNS:
 
 Remember that without HTTPS, passwords and tokens travel unencrypted. Switch to DuckDNS and certbot, then remove `COOKIE_SECURE=false`, as soon as possible.
 
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|

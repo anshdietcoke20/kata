@@ -104,7 +104,11 @@ See [`backend/.env.example`](backend/.env.example).
 | `COOKIE_SECURE` | on in production | Set to `false` only for a temporary demo on plain `http://` |
 
 ### Deployment
-Everything runs on one EC2 server. nginx serves the React build and proxies `/api` to the Node API (kept alive by pm2), with HTTPS from Let's Encrypt on a free DuckDNS subdomain. Because both share one domain, the refresh cookie works without any CORS setup. Run `./deploy.sh` on the server to update. Step-by-step guide: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Two options, both covered step by step in [`docs/DEPLOY.md`](docs/DEPLOY.md):
+- **Vercel:** the root `vercel.json` runs the React app and the Express API (as a Vercel Function) as two Services in one project, on one HTTPS domain.
+- **One EC2 server:** nginx serves the React build and proxies `/api` to the Node API (pm2), with HTTPS from Let's Encrypt on a free DuckDNS subdomain. Run `./deploy.sh` on the server to update.
+
+In both setups the frontend and API share one domain, so the httpOnly refresh cookie works without any CORS setup.
 
 ---
 
