@@ -10,3 +10,19 @@ describe('GET /beat', () => {
   });
 });
 
+describe('error handling', () => {
+  it('returns a JSON 404 for an unknown route', async () => {
+    const res = await request(app).get('/api/nope');
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('ROUTE_NOT_FOUND');
+  });
+
+  it('returns 400 for a body that is not valid JSON', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email": broken');
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('BAD_JSON');
+  });
+});
